@@ -159,13 +159,30 @@ export class GeminiService {
         // Ejecuta tool en MCP
         const toolResult = await this.mcp.callTool(call.name, call.args);
 
+        // ✅ Gemini REQUIERE que response sea un objeto con propiedades nombradas
+        // NO puede ser un array directo, primitivo, o null
+        let wrappedResponse: Record<string, any>;
+
+        if (toolResult === null || toolResult === undefined) {
+          wrappedResponse = { result: "success", data: null };
+        } else if (Array.isArray(toolResult)) {
+          // Arrays deben envolversen en un objeto
+          wrappedResponse = { items: toolResult };
+        } else if (typeof toolResult === "object") {
+          // Ya es objeto, usarlo directamente
+          wrappedResponse = toolResult;
+        } else {
+          // Primitivos (string, number, boolean)
+          wrappedResponse = { value: toolResult };
+        }
+
         // ✅ Enviar SOLO el FunctionResponse como mensaje aparte
         result = await this.runWithRetry(() =>
           chat.sendMessage([
             {
               functionResponse: {
                 name: call.name,
-                response: toolResult,
+                response: wrappedResponse,
               },
             },
           ] as any)
